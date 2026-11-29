@@ -1,0 +1,1016 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/responsive_wrapper.dart';
+import '../models/product_model.dart';
+import '../models/wilaya_model.dart';
+import '../models/order_model.dart';
+import '../services/wilaya_service.dart';
+import '../services/order_service.dart';
+import '../services/auth_service.dart';
+
+class OrderFormScreen extends StatefulWidget {
+  const OrderFormScreen({super.key});
+
+  @override
+  State<OrderFormScreen> createState() => _OrderFormScreenState();
+}
+
+class _OrderFormScreenState extends State<OrderFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
+
+  final WilayaService _wilayaService = WilayaService();
+  final OrderService _orderService = OrderService();
+
+  List<WilayaModel> _wilayas = [];
+  WilayaModel? _selectedWilaya;
+  int _quantity = 1;
+  String _shippingType = 'home';
+  bool _isLoadingWilayas = true;
+  bool _isSubmitting = false;
+
+  ProductModel? _product;
+
+  String _shoppingType = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWilayas();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_product == null) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map<String, dynamic>) {
+        _product = args['product'] as ProductModel?;
+        _shoppingType = args['shoppingType'] as String? ?? '';
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadWilayas() async {
+    try {
+      try {
+        await _wilayaService.seedWilayas();
+      } catch (_) {}
+      final wilayas = await _wilayaService.getActiveWilayas();
+      if (!mounted) return;
+      setState(() {
+        _wilayas = wilayas;
+        _isLoadingWilayas = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoadingWilayas = false);
+    }
+  }
+
+  double get _deliveryPrice {
+    if (_selectedWilaya == null) return 0;
+    return _shippingType == 'home'
+        ? _selectedWilaya!.homeDeliveryPrice
+        : _selectedWilaya!.deskDeliveryPrice;
+  }
+
+  double get _subtotal => (_product?.price ?? 0) * _quantity;
+  double get _total => _subtotal + _deliveryPrice;
+
+  Future<void> _submitOrder() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_selectedWilaya == null) {
+      _showSnackBar('الرجاء اختيار الولاية', isError: true);
+      return;
+    }
+    if (_product == null) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final currentUserId = AuthService().currentUser?.uid ?? '';
+      final order = OrderModel(
+        orderId: '',
+        userId: currentUserId,
+        productId: _product!.id,
+        productName: _product!.name,
+        productImage: _product!.image,
+        productPrice: _product!.price,
+        categoryId: _product!.categoryId,
+        subcategoryId: _product!.subcategoryId,
+        shoppingType: _shoppingType,
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        phone: _phoneController.text.trim(),
+        wilaya: _selectedWilaya!.name,
+        address: _addressController.text.trim(),
+        quantity: _quantity,
+        shippingType: _shippingType,
+        deliveryPrice: _deliveryPrice,
+        totalPrice: _total,
+      );
+
+      await _orderService.placeOrder(order);
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      _showSuccessDialog();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showSnackBar('حدث خطأ أثناء تأكيد الطلب', isError: true);
+    }
+  }
+
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: Responsive.sp(8)),
+            Container(
+              width: Responsive.sp(72),
+              height: Responsive.sp(72),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.success.withValues(alpha: 0.15),
+              ),
+              child: Icon(Icons.check_circle, color: AppColors.success, size: Responsive.sp(44)),
+            ),
+            SizedBox(height: Responsive.sp(20)),
+            Text(
+              'تم تأكيد طلبك بنجاح!',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: Responsive.fp(20),
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: Responsive.sp(8)),
+            Text(
+              'سيتم التواصل معك قريباً لتأكيد التوصيل',
+              style: TextStyle(
+                color: AppColors.textSlate400,
+                fontSize: Responsive.fp(14),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: Responsive.sp(24)),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  padding: EdgeInsets.symmetric(vertical: Responsive.sp(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Text(
+                  'العودة',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: Responsive.fp(16),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, textAlign: TextAlign.center),
+        backgroundColor: isError ? Colors.red.shade700 : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Responsive.init(context);
+    final hPad = Responsive.horizontalPadding;
+
+    if (_product == null) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, color: AppColors.textSlate500, size: Responsive.sp(56)),
+              SizedBox(height: Responsive.sp(16)),
+              Text('المنتج غير موجود', style: TextStyle(color: AppColors.textSlate400, fontSize: Responsive.fp(16))),
+              SizedBox(height: Responsive.sp(16)),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('العودة', style: TextStyle(color: AppColors.primary, fontSize: Responsive.fp(14))),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Column(
+                  children: [
+
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(hPad, Responsive.sp(16), hPad, 0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: Responsive.sp(40),
+                            height: Responsive.sp(40),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.surfaceAlt,
+                            ),
+                            child: IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              icon: Icon(Icons.arrow_forward, color: AppColors.textPrimary, size: Responsive.sp(20)),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'اشتري الآن',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: Responsive.fp(20),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: Responsive.sp(12)),
+
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.symmetric(horizontal: hPad),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+
+                              _buildProductCard(),
+                              SizedBox(height: Responsive.sp(20)),
+
+                              _buildSectionTitle('معلومات الزبون', Icons.person_outline),
+                              SizedBox(height: Responsive.sp(12)),
+
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildFormField(
+                                      controller: _lastNameController,
+                                      label: 'اللقب',
+                                      hint: 'اللقب',
+                                      icon: Icons.badge_outlined,
+                                      validator: (v) => v == null || v.trim().isEmpty ? 'مطلوب' : null,
+                                    ),
+                                  ),
+                                  SizedBox(width: Responsive.sp(12)),
+                                  Expanded(
+                                    child: _buildFormField(
+                                      controller: _firstNameController,
+                                      label: 'الاسم',
+                                      hint: 'الاسم',
+                                      icon: Icons.person_outline,
+                                      validator: (v) => v == null || v.trim().isEmpty ? 'مطلوب' : null,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: Responsive.sp(12)),
+
+                              _buildFormField(
+                                controller: _phoneController,
+                                label: 'رقم الهاتف',
+                                hint: '0XX XXX XXXX',
+                                icon: Icons.phone_outlined,
+                                keyboardType: TextInputType.phone,
+                                isLTR: true,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return 'مطلوب';
+                                  if (v.trim().length < 9) return 'رقم الهاتف غير صحيح';
+                                  return null;
+                                },
+                              ),
+                              SizedBox(height: Responsive.sp(20)),
+
+                              _buildSectionTitle('معلومات التوصيل', Icons.local_shipping_outlined),
+                              SizedBox(height: Responsive.sp(12)),
+
+                              _buildWilayaDropdown(),
+                              SizedBox(height: Responsive.sp(12)),
+
+                              _buildFormField(
+                                controller: _addressController,
+                                label: 'العنوان بالتفصيل',
+                                hint: 'الحي، الشارع، رقم المنزل...',
+                                icon: Icons.location_on_outlined,
+                                maxLines: 2,
+                                validator: (v) => v == null || v.trim().isEmpty ? 'مطلوب' : null,
+                              ),
+                              SizedBox(height: Responsive.sp(12)),
+
+                              _buildShippingTypeToggle(),
+                              SizedBox(height: Responsive.sp(20)),
+
+                              _buildSectionTitle('الكمية', Icons.shopping_bag_outlined),
+                              SizedBox(height: Responsive.sp(12)),
+                              _buildQuantitySelector(),
+                              SizedBox(height: Responsive.sp(24)),
+
+                              _buildOrderSummary(),
+                              SizedBox(height: Responsive.sp(24)),
+
+                              _buildSubmitButton(),
+                              SizedBox(height: Responsive.sp(32)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductCard() {
+    return Container(
+      padding: EdgeInsets.all(Responsive.sp(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+
+          Container(
+            width: Responsive.sp(60),
+            height: Responsive.sp(60),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: AppColors.surfaceAlt,
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _product!.image.isNotEmpty
+                ? _buildImageWidget(_product!.image)
+                : Icon(Icons.image_outlined, color: AppColors.textSlate500, size: Responsive.sp(28)),
+          ),
+          SizedBox(width: Responsive.sp(12)),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _product!.name,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: Responsive.fp(15),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.right,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                SizedBox(height: Responsive.sp(4)),
+                Text(
+                  '${_product!.price.toStringAsFixed(0)} DA',
+                  style: TextStyle(
+                    color: AppColors.primaryLight,
+                    fontSize: Responsive.fp(16),
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Space Grotesk',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImageWidget(String imageStr) {
+    if (imageStr.startsWith('data:')) {
+      try {
+        final base64Part = imageStr.split(',').last;
+        final bytes = base64Decode(base64Part);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, _, _) =>
+              Icon(Icons.image_outlined, color: AppColors.textSlate500, size: Responsive.sp(28)),
+        );
+      } catch (_) {
+        return Icon(Icons.image_outlined, color: AppColors.textSlate500, size: Responsive.sp(28));
+      }
+    }
+    return Image.network(
+      imageStr,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.image_outlined, color: AppColors.textSlate500, size: Responsive.sp(28)),
+    );
+  }
+
+  Widget _buildSectionTitle(String title, IconData icon) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: Responsive.fp(17),
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.right,
+          ),
+        ),
+        SizedBox(width: Responsive.sp(8)),
+        Container(
+          padding: EdgeInsets.all(Responsive.sp(6)),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: Responsive.sp(18)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    bool isLTR = false,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppColors.textSlate300,
+            fontSize: Responsive.fp(13),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: Responsive.sp(6)),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          textDirection: isLTR ? TextDirection.ltr : TextDirection.rtl,
+          textAlign: isLTR ? TextAlign.left : TextAlign.right,
+          maxLines: maxLines,
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: Responsive.fp(14),
+            fontFamily: isLTR ? 'Space Grotesk' : null,
+          ),
+          validator: validator,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(
+              color: AppColors.textSlate500,
+              fontSize: Responsive.fp(13),
+              fontFamily: isLTR ? 'Space Grotesk' : null,
+            ),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.only(right: 12, left: 8),
+              child: Icon(icon, color: AppColors.textSlate400, size: 20),
+            ),
+            filled: true,
+            fillColor: AppColors.surfaceAlt,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: Responsive.sp(16),
+              vertical: Responsive.sp(14),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.primaryLight, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.error),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWilayaDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          'الولاية',
+          style: TextStyle(
+            color: AppColors.textSlate300,
+            fontSize: Responsive.fp(13),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: Responsive.sp(6)),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: _isLoadingWilayas
+              ? Padding(
+                  padding: EdgeInsets.all(Responsive.sp(16)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      SizedBox(width: Responsive.sp(10)),
+                      Text(
+                        'جاري تحميل الولايات...',
+                        style: TextStyle(color: AppColors.textSlate400, fontSize: Responsive.fp(13)),
+                      ),
+                    ],
+                  ),
+                )
+              : DropdownButtonFormField<WilayaModel>(
+                  initialValue: _selectedWilaya,
+                  isExpanded: true,
+                  icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textSlate400),
+                  decoration: InputDecoration(
+                    suffixIcon: const Padding(
+                      padding: EdgeInsets.only(right: 12, left: 8),
+                      child: Icon(Icons.location_city_outlined, color: AppColors.textSlate400, size: 20),
+                    ),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: Responsive.sp(16),
+                      vertical: Responsive.sp(4),
+                    ),
+                    border: InputBorder.none,
+                  ),
+                  hint: Text(
+                    'اختر الولاية',
+                    style: TextStyle(color: AppColors.textSlate500, fontSize: Responsive.fp(13)),
+                  ),
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: Responsive.fp(14),
+                  ),
+                  dropdownColor: AppColors.surface,
+                  items: _wilayas.map((w) {
+                    return DropdownMenuItem<WilayaModel>(
+                      value: w,
+                      child: Text(
+                        '${w.id} - ${w.name}',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: Responsive.fp(14),
+                        ),
+                        textDirection: TextDirection.rtl,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() => _selectedWilaya = val);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShippingTypeToggle() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          'نوع التوصيل',
+          style: TextStyle(
+            color: AppColors.textSlate300,
+            fontSize: Responsive.fp(13),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: Responsive.sp(6)),
+        Container(
+          padding: EdgeInsets.all(Responsive.sp(4)),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _shippingType = 'desk'),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.symmetric(vertical: Responsive.sp(12)),
+                    decoration: BoxDecoration(
+                      color: _shippingType == 'desk'
+                          ? AppColors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: Responsive.sp(18),
+                          color: _shippingType == 'desk'
+                              ? Colors.white
+                              : AppColors.textSlate400,
+                        ),
+                        SizedBox(width: Responsive.sp(6)),
+                        Text(
+                          'إلى المكتب',
+                          style: TextStyle(
+                            color: _shippingType == 'desk'
+                                ? Colors.white
+                                : AppColors.textSlate400,
+                            fontSize: Responsive.fp(13),
+                            fontWeight: _shippingType == 'desk'
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _shippingType = 'home'),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.symmetric(vertical: Responsive.sp(12)),
+                    decoration: BoxDecoration(
+                      color: _shippingType == 'home'
+                          ? AppColors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.home_outlined,
+                          size: Responsive.sp(18),
+                          color: _shippingType == 'home'
+                              ? Colors.white
+                              : AppColors.textSlate400,
+                        ),
+                        SizedBox(width: Responsive.sp(6)),
+                        Text(
+                          'إلى المنزل',
+                          style: TextStyle(
+                            color: _shippingType == 'home'
+                                ? Colors.white
+                                : AppColors.textSlate400,
+                            fontSize: Responsive.fp(13),
+                            fontWeight: _shippingType == 'home'
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuantitySelector() {
+    final maxQty = _product?.quantity ?? 1;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: Responsive.sp(16),
+        vertical: Responsive.sp(12),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+
+          _buildQtyButton(
+            icon: Icons.remove,
+            onTap: _quantity > 1 ? () => setState(() => _quantity--) : null,
+          ),
+
+          Container(
+            width: Responsive.sp(56),
+            alignment: Alignment.center,
+            child: Text(
+              '$_quantity',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: Responsive.fp(20),
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Space Grotesk',
+              ),
+            ),
+          ),
+
+          _buildQtyButton(
+            icon: Icons.add,
+            onTap: _quantity < maxQty ? () => setState(() => _quantity++) : null,
+          ),
+          const Spacer(),
+
+          Text(
+            'المتوفر: $maxQty',
+            style: TextStyle(
+              color: AppColors.textSlate400,
+              fontSize: Responsive.fp(13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQtyButton({
+    required IconData icon,
+    VoidCallback? onTap,
+  }) {
+    final isDisabled = onTap == null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: Responsive.sp(36),
+        height: Responsive.sp(36),
+        decoration: BoxDecoration(
+          color: isDisabled
+              ? AppColors.surfaceAlt
+              : AppColors.primary.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDisabled ? AppColors.borderSubtle : AppColors.primary.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Icon(
+          icon,
+          color: isDisabled ? AppColors.textSlate500 : AppColors.primary,
+          size: Responsive.sp(18),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrderSummary() {
+    return Container(
+      padding: EdgeInsets.all(Responsive.sp(18)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primary.withValues(alpha: 0.08),
+            AppColors.cyan.withValues(alpha: 0.04),
+          ],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+      ),
+      child: Column(
+        children: [
+
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ملخص الطلب',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: Responsive.fp(17),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.right,
+                ),
+              ),
+              SizedBox(width: Responsive.sp(8)),
+              Icon(Icons.receipt_long_outlined, color: AppColors.primary, size: Responsive.sp(20)),
+            ],
+          ),
+          SizedBox(height: Responsive.sp(16)),
+          Divider(color: AppColors.primary.withValues(alpha: 0.1), height: 1),
+          SizedBox(height: Responsive.sp(14)),
+
+          _buildSummaryRow(
+            'سعر المنتج',
+            '${_product!.price.toStringAsFixed(0)} × $_quantity',
+            '${_subtotal.toStringAsFixed(0)} DA',
+          ),
+          SizedBox(height: Responsive.sp(10)),
+
+          _buildSummaryRow(
+            'سعر التوصيل${_shippingType == 'home' ? ' (منزل)' : ' (مكتب)'}',
+            _selectedWilaya != null ? _selectedWilaya!.name : 'اختر الولاية',
+            _selectedWilaya != null ? '${_deliveryPrice.toStringAsFixed(0)} DA' : '---',
+          ),
+          SizedBox(height: Responsive.sp(14)),
+          Divider(color: AppColors.primary.withValues(alpha: 0.1), height: 1),
+          SizedBox(height: Responsive.sp(14)),
+
+          Row(
+            children: [
+              Text(
+                '${_total.toStringAsFixed(0)} DA',
+                style: TextStyle(
+                  color: AppColors.primaryDark,
+                  fontSize: Responsive.fp(22),
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Space Grotesk',
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'الإجمالي',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: Responsive.fp(16),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryRow(String label, String detail, String value) {
+    return Row(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: Responsive.fp(14),
+            fontWeight: FontWeight.w600,
+            fontFamily: 'Space Grotesk',
+          ),
+        ),
+        const Spacer(),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: AppColors.textSlate300,
+                fontSize: Responsive.fp(13),
+              ),
+            ),
+            Text(
+              detail,
+              style: TextStyle(
+                color: AppColors.textSlate500,
+                fontSize: Responsive.fp(11),
+                fontFamily: 'Space Grotesk',
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubmitButton() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: AppColors.primary,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ElevatedButton(
+        onPressed: _isSubmitting ? null : _submitOrder,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          padding: EdgeInsets.symmetric(vertical: Responsive.sp(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: _isSubmitting
+            ? SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'تأكيد الطلب',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: Responsive.fp(16),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(width: Responsive.sp(8)),
+                  Icon(Icons.check_circle_outline, color: Colors.white, size: Responsive.sp(20)),
+                ],
+              ),
+      ),
+    );
+  }
+}
