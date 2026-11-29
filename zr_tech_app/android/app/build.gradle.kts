@@ -5,7 +5,14 @@ plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+}
+
+// google-services.json is not committed (see .gitignore). Apply the plugin only
+// when the file is present so the project still configures without it.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("android/app/google-services.json missing: Firebase will fail at runtime on Android.")
 }
 
 val keystoreProperties = Properties()
