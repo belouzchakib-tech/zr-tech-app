@@ -6,3 +6,6 @@
 -keep class io.flutter.plugins.** { *; }
 -keep class com.google.firebase.** { *; }
 -dontwarn com.google.firebase.**
+
+# Flutter engine references Play Core (deferred components); this app does not use them.
+-dontwarn com.google.android.play.core.**
