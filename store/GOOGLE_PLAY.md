@@ -81,6 +81,23 @@ ZR Technologie est votre application pour acheter des produits high-tech et éle
 
 URL de suppression de compte (exigée par Google) : https://belouzchakib-tech.github.io/zr-tech-app/privacy.html
 
+## Statut au 30 novembre 2026 (compte développeur BOUALOUL ABDELOUAHAB)
+
+Fait : app créée ; fiche Store (textes AR, icône, bannière, 3 captures) ; catégorie Shopping ;
+email de contact `betzerrouki61@gmail.com` ; politique de confidentialité ; annonces (non) ;
+identifiant publicitaire (non) ; applis gouvernementales / finance / santé (non) ;
+classification IARC (tout public) ; sécurité des données (brouillon, 6 types de données).
+
+Reste (à faire par le propriétaire) :
+1. **Informations de connexion** : compte grossiste de test approuvé (email + mot de passe).
+2. Puis **Cible et contenu** (18 ans et plus) et enregistrer la **Sécurité des données**.
+3. **Tests → Test fermé** : téléverser `release/zr-technologie-1.0.0.aab`, ajouter 12 testeurs, 14 jours.
+4. Demander l'accès à la production.
+
+⚠️ Commentaires publics sur les actualités : Google exige pour le contenu généré par les
+utilisateurs un moyen de **signaler** et de **bloquer**, et une **modération**. À ajouter dans l'app
+(ou désactiver les commentaires) avant la mise en production.
+
 ## Ordre des étapes dans la Console
 
 1. Créer l'application (nom, langue, app, gratuite, accepter les déclarations).
