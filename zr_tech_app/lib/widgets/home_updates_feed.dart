@@ -44,7 +44,11 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
       width: double.infinity,
       color: AppColors.surfaceDarkAlt,
       child: const Center(
-        child: Icon(Icons.image_outlined, color: AppColors.textSlate400, size: 48),
+        child: Icon(
+          Icons.image_outlined,
+          color: AppColors.textSlate400,
+          size: 48,
+        ),
       ),
     );
   }
@@ -79,6 +83,72 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
         ),
       ),
     );
+  }
+
+  static const _reportReasons = [
+    'محتوى مسيء أو غير لائق',
+    'رسائل مزعجة أو إعلانات',
+    'معلومات كاذبة أو احتيال',
+    'سبب آخر',
+  ];
+
+  Future<void> _reportComment(
+    BuildContext sheetContext,
+    String updateId,
+    SiteUpdateComment comment,
+    VoidCallback onReported,
+  ) async {
+    final reason = await showDialog<String>(
+      context: sheetContext,
+      builder: (dCtx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SimpleDialog(
+          title: const Text('الإبلاغ عن هذا التعليق'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'سيتم إخفاء التعليق عنك ومراجعته من طرف الإدارة.',
+                style: TextStyle(color: AppColors.textSlate400, fontSize: 13),
+              ),
+            ),
+            for (final r in _reportReasons)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dCtx, r),
+                child: Text(r),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dCtx),
+              child: const Text(
+                'إلغاء',
+                style: TextStyle(color: AppColors.textSlate400),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null) return;
+
+    try {
+      await SiteUpdatesService().reportComment(
+        updateId: updateId,
+        comment: comment,
+        reason: reason,
+      );
+      onReported();
+      if (sheetContext.mounted) {
+        ScaffoldMessenger.of(sheetContext).showSnackBar(
+          const SnackBar(content: Text('تم الإبلاغ عن التعليق. شكراً لك.')),
+        );
+      }
+    } catch (_) {
+      if (sheetContext.mounted) {
+        ScaffoldMessenger.of(sheetContext).showSnackBar(
+          const SnackBar(content: Text('تعذر إرسال البلاغ. حاول مرة أخرى.')),
+        );
+      }
+    }
   }
 
   void _openCommentsSheet(BuildContext context, SiteUpdateModel item) {
@@ -124,7 +194,11 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.primary, size: 22),
+                      const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -139,72 +213,122 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close, color: AppColors.textSlate400, size: 20),
+                        icon: const Icon(
+                          Icons.close,
+                          color: AppColors.textSlate400,
+                          size: 20,
+                        ),
                       ),
                     ],
                   ),
                   const Divider(color: AppColors.borderDark),
                   Expanded(
-                    child: StreamBuilder<List<SiteUpdateModel>>(
-                      stream: SiteUpdatesService().listenToUpdates(),
-                      builder: (context, snapshot) {
-                        final updates = snapshot.data ?? [];
-                        final current = updates.where((u) => u.id == item.id).firstOrNull ?? item;
-                        final comments = current.comments;
+                    child: StatefulBuilder(
+                      builder: (_, setSheetState) =>
+                          StreamBuilder<List<SiteUpdateModel>>(
+                            stream: SiteUpdatesService().listenToUpdates(),
+                            builder: (context, snapshot) {
+                              final updates = snapshot.data ?? [];
+                              final current =
+                                  updates
+                                      .where((u) => u.id == item.id)
+                                      .firstOrNull ??
+                                  item;
+                              final comments = current.comments
+                                  .where(
+                                    (c) => !SiteUpdatesService.hiddenCommentIds
+                                        .contains(c.id),
+                                  )
+                                  .toList();
 
-                        if (comments.isEmpty) {
-                          return const Center(
-                            child: Text(
-                              'لا توجد تعليقات بعد. كن أول من يعلق!',
-                              style: TextStyle(color: AppColors.textSlate400, fontSize: 14),
-                            ),
-                          );
-                        }
-
-                        return ListView.separated(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: comments.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (_, index) {
-                            final c = comments[index];
-                            return Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceDarkAlt,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.borderDark),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.person_outline, size: 15, color: AppColors.primary),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        c.authorName,
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    c.text,
-                                    style: const TextStyle(
-                                      color: AppColors.textSlate300,
-                                      fontSize: 13.5,
+                              if (comments.isEmpty) {
+                                return const Center(
+                                  child: Text(
+                                    'لا توجد تعليقات بعد. كن أول من يعلق!',
+                                    style: TextStyle(
+                                      color: AppColors.textSlate400,
+                                      fontSize: 14,
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      },
+                                );
+                              }
+
+                              return ListView.separated(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                itemCount: comments.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (_, index) {
+                                  final c = comments[index];
+                                  return Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceDarkAlt,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: AppColors.borderDark,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.person_outline,
+                                              size: 15,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                c.authorName,
+                                                style: const TextStyle(
+                                                  color: AppColors.textPrimary,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              onPressed: () => _reportComment(
+                                                ctx,
+                                                current.id,
+                                                c,
+                                                () => setSheetState(() {}),
+                                              ),
+                                              tooltip: 'الإبلاغ عن التعليق',
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              constraints:
+                                                  const BoxConstraints(),
+                                              padding: const EdgeInsets.all(4),
+                                              icon: const Icon(
+                                                Icons.flag_outlined,
+                                                size: 18,
+                                                color: AppColors.textSlate400,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          c.text,
+                                          style: const TextStyle(
+                                            color: AppColors.textSlate300,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -214,20 +338,33 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                         child: TextField(
                           controller: commentCtrl,
                           textDirection: TextDirection.rtl,
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                          ),
                           decoration: InputDecoration(
                             hintText: 'أضف تعليقك هنا...',
-                            hintStyle: const TextStyle(color: AppColors.textSlate400, fontSize: 13),
+                            hintStyle: const TextStyle(
+                              color: AppColors.textSlate400,
+                              fontSize: 13,
+                            ),
                             filled: true,
                             fillColor: AppColors.surfaceDarkAlt,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.borderDark),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderDark,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.borderDark),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderDark,
+                              ),
                             ),
                           ),
                         ),
@@ -240,16 +377,24 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                           commentCtrl.clear();
                           await SiteUpdatesService().addComment(
                             updateId: item.id,
-                            authorName: nameCtrl.text.trim().isEmpty ? 'زبون ZR Tech' : nameCtrl.text.trim(),
+                            authorName: nameCtrl.text.trim().isEmpty
+                                ? 'زبون ZR Tech'
+                                : nameCtrl.text.trim(),
                             text: text,
                           );
                         },
                         style: IconButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           padding: const EdgeInsets.all(12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                        icon: const Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ],
                   ),
@@ -284,7 +429,11 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                     color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.campaign_rounded, color: AppColors.primary, size: 20),
+                  child: const Icon(
+                    Icons.campaign_rounded,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Text(
@@ -297,7 +446,10 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                 ),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -342,7 +494,6 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const BoxDecoration(
@@ -404,7 +555,6 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                 top: 12,
                 child: Column(
                   children: [
-
                     GestureDetector(
                       onTap: () {
                         final willIncrement = !isLiked;
@@ -424,7 +574,9 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.85),
                           border: Border.all(
-                            color: isLiked ? Colors.red.withValues(alpha: 0.5) : Colors.black12,
+                            color: isLiked
+                                ? Colors.red.withValues(alpha: 0.5)
+                                : Colors.black12,
                             width: 1.5,
                           ),
                           boxShadow: [
@@ -437,14 +589,19 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                         ),
                         child: Icon(
                           Icons.favorite_rounded,
-                          color: isLiked ? const Color(0xFFE53935) : const Color(0xFFEF5350),
+                          color: isLiked
+                              ? const Color(0xFFE53935)
+                              : const Color(0xFFEF5350),
                           size: 21,
                         ),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.78),
                         borderRadius: BorderRadius.circular(8),
@@ -487,7 +644,10 @@ class _HomeUpdatesFeedState extends State<HomeUpdatesFeed> {
                     ),
                     const SizedBox(height: 2),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.78),
                         borderRadius: BorderRadius.circular(8),

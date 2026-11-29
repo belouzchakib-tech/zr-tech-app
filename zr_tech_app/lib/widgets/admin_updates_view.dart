@@ -192,6 +192,117 @@ class _AdminUpdatesViewState extends State<AdminUpdatesView> {
     );
   }
 
+  Future<void> _confirmDeleteComment(String updateId, String commentId) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف التعليق'),
+          content: const Text('هل تريد حذف هذا التعليق نهائياً؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: () => Navigator.pop(dCtx, true),
+              child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.deleteComment(updateId, commentId);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حذف التعليق')),
+        );
+      }
+    }
+  }
+
+  /// Reported comments waiting for review. Hidden when there are none.
+  Widget _buildReportsSection() {
+    return StreamBuilder<List<CommentReport>>(
+      stream: _service.listenToReports(),
+      builder: (context, snapshot) {
+        final reports = snapshot.data ?? [];
+        if (reports.isEmpty) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF4F4),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFF5C2C2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.flag_rounded, color: Colors.red, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    'تعليقات مُبلَّغ عنها (${reports.length})',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...reports.map((r) {
+                return Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.borderDark),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.authorName,
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(r.commentText, style: const TextStyle(color: AppColors.textSlate300)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'السبب: ${r.reason}',
+                        style: const TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () => _service.dismissReport(r.id),
+                            child: const Text('تجاهل'),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => _confirmDeleteComment(r.updateId, r.commentId),
+                            icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                            label: const Text('حذف التعليق', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Responsive.init(context);
@@ -603,6 +714,8 @@ class _AdminUpdatesViewState extends State<AdminUpdatesView> {
 
           const SizedBox(height: 24),
 
+          _buildReportsSection(),
+
           const Text(
             'الإعلانات والمستجدات المنشورة',
             style: TextStyle(
@@ -714,6 +827,25 @@ class _AdminUpdatesViewState extends State<AdminUpdatesView> {
                             ],
                           ),
                         ),
+                        if (item.comments.isNotEmpty)
+                          ExpansionTile(
+                            title: Text(
+                              'إدارة التعليقات (${item.comments.length})',
+                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
+                            ),
+                            children: item.comments.map((c) {
+                              return ListTile(
+                                dense: true,
+                                title: Text(c.authorName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Text(c.text),
+                                trailing: IconButton(
+                                  tooltip: 'حذف التعليق',
+                                  icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                                  onPressed: () => _confirmDeleteComment(item.id, c.id),
+                                ),
+                              );
+                            }).toList(),
+                          ),
                       ],
                     ),
                   );

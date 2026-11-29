@@ -86,7 +86,11 @@ class SiteUpdatesService {
 
   Future<String> getContactPhone() async {
     try {
-      final snap = await _dbRef.child('settings').child('contact').child('phone').get();
+      final snap = await _dbRef
+          .child('settings')
+          .child('contact')
+          .child('phone')
+          .get();
       if (snap.exists && snap.value != null) {
         return snap.value.toString().trim();
       }
@@ -96,12 +100,17 @@ class SiteUpdatesService {
 
   Stream<String> listenToContactPhone() {
     try {
-      return _dbRef.child('settings').child('contact').child('phone').onValue.map((event) {
-        if (event.snapshot.exists && event.snapshot.value != null) {
-          return event.snapshot.value.toString().trim();
-        }
-        return '';
-      });
+      return _dbRef
+          .child('settings')
+          .child('contact')
+          .child('phone')
+          .onValue
+          .map((event) {
+            if (event.snapshot.exists && event.snapshot.value != null) {
+              return event.snapshot.value.toString().trim();
+            }
+            return '';
+          });
     } catch (_) {
       return Stream.value('');
     }
@@ -115,7 +124,8 @@ class SiteUpdatesService {
     });
   }
 
-  DatabaseReference get _updatesRef => _dbRef.child('settings').child('site_updates');
+  DatabaseReference get _updatesRef =>
+      _dbRef.child('settings').child('site_updates');
 
   Future<List<SiteUpdateModel>> getUpdates() async {
     try {
@@ -198,5 +208,100 @@ class SiteUpdatesService {
       'text': text.trim(),
       'createdAt': DateTime.now().millisecondsSinceEpoch,
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Moderation: users report comments, admins review and delete them.
+  // ---------------------------------------------------------------------------
+
+  /// Comments this user reported during the session; hidden from their view.
+  static final Set<String> hiddenCommentIds = {};
+
+  DatabaseReference get _reportsRef => _dbRef.child('comment_reports');
+
+  Future<void> reportComment({
+    required String updateId,
+    required SiteUpdateComment comment,
+    required String reason,
+  }) async {
+    await _reportsRef.push().set({
+      'updateId': updateId,
+      'commentId': comment.id,
+      'commentText': comment.text,
+      'authorName': comment.authorName,
+      'reason': reason,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    });
+    hiddenCommentIds.add(comment.id);
+  }
+
+  Stream<List<CommentReport>> listenToReports() {
+    return _reportsRef.onValue.map((event) {
+      final raw = event.snapshot.value;
+      if (raw is! Map) return <CommentReport>[];
+      final list = <CommentReport>[];
+      raw.forEach((k, v) {
+        if (v is Map) list.add(CommentReport.fromMap(k.toString(), v));
+      });
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  /// Deletes a comment and every report that points to it.
+  Future<void> deleteComment(String updateId, String commentId) async {
+    await AuthService().requireAdmin();
+    await _updatesRef
+        .child(updateId)
+        .child('comments')
+        .child(commentId)
+        .remove();
+    final snap = await _reportsRef.get();
+    final raw = snap.value;
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final v = entry.value;
+        if (v is Map && v['commentId']?.toString() == commentId) {
+          await _reportsRef.child(entry.key.toString()).remove();
+        }
+      }
+    }
+  }
+
+  Future<void> dismissReport(String reportId) async {
+    await AuthService().requireAdmin();
+    await _reportsRef.child(reportId).remove();
+  }
+}
+
+class CommentReport {
+  final String id;
+  final String updateId;
+  final String commentId;
+  final String commentText;
+  final String authorName;
+  final String reason;
+  final int createdAt;
+
+  CommentReport({
+    required this.id,
+    required this.updateId,
+    required this.commentId,
+    required this.commentText,
+    required this.authorName,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  factory CommentReport.fromMap(String id, Map<dynamic, dynamic> map) {
+    return CommentReport(
+      id: id,
+      updateId: (map['updateId'] ?? '').toString(),
+      commentId: (map['commentId'] ?? '').toString(),
+      commentText: (map['commentText'] ?? '').toString(),
+      authorName: (map['authorName'] ?? '').toString(),
+      reason: (map['reason'] ?? '').toString(),
+      createdAt: (map['createdAt'] as num?)?.toInt() ?? 0,
+    );
   }
 }

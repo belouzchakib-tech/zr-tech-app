@@ -62,7 +62,9 @@
       }
     },
     "orders": {
-      ".indexOn": ["userId"],
+      ".indexOn": [
+        "userId"
+      ],
       ".read": "auth != null",
       "$orderId": {
         ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')"
@@ -85,7 +87,10 @@
             ".write": true
           },
           "comments": {
-            ".write": true
+            "$commentId": {
+              ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')",
+              ".validate": "!newData.exists() || (newData.hasChildren(['text', 'createdAt']) && newData.child('text').isString() && newData.child('text').val().length <= 1000)"
+            }
           }
         }
       }
@@ -98,7 +103,10 @@
           ".write": true
         },
         "comments": {
-          ".write": true
+          "$commentId": {
+            ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')",
+            ".validate": "!newData.exists() || (newData.hasChildren(['text', 'createdAt']) && newData.child('text').isString() && newData.child('text').val().length <= 1000)"
+          }
         }
       }
     },
@@ -117,6 +125,13 @@
     "ledger": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
       ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "comment_reports": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$reportId": {
+        ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".validate": "!newData.exists() || newData.hasChildren(['updateId', 'commentId', 'reason', 'createdAt'])"
+      }
     }
   }
 }
