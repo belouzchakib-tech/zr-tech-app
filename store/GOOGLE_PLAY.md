@@ -33,7 +33,7 @@ ZR Technologie هو تطبيقك للتسوق في عالم التكنولوجي
 • سلة مشتريات وطلب سهل مع حساب تكلفة التوصيل حسب الولاية.
 • متابعة الطلبات وكشف الحساب للتجار.
 • قائمة المفضلة وآخر المستجدات والعروض.
-• حذف الحساب وجميع البيانات في أي وقت من داخل التطبيق.
+• حذف الحساب وبيانات الملف الشخصي في أي وقت من داخل التطبيق، مع الاحتفاظ بسجل الطلبات لأغراض المحاسبة وحذفه عند الطلب.
 
 ## Fiche du Store (français, traduction à ajouter)
 
@@ -46,7 +46,7 @@ ZR Technologie est votre application pour acheter des produits high-tech et éle
 • Panier et commande simples, frais de livraison calculés selon la wilaya.
 • Suivi des commandes et relevé de compte pour les commerçants.
 • Favoris, actualités et promotions.
-• Suppression du compte et des données à tout moment depuis l'application.
+• Suppression du compte et des données de profil à tout moment depuis l'application ; l'historique des commandes est conservé pour la comptabilité et supprimé sur demande.
 
 ## Éléments graphiques requis
 
@@ -76,7 +76,9 @@ ZR Technologie est votre application pour acheter des produits high-tech et éle
 | Infos personnelles : adresse e-mail | Collecté, obligatoire, gestion du compte |
 | Infos personnelles : numéro de téléphone | Collecté, obligatoire, fonctionnement de l'app (livraison) |
 | Infos personnelles : adresse | Collecté, obligatoire, livraison |
-| Activité dans l'app : historique d'achats | Collecté, fonctionnement de l'app |
+| Infos financières : historique des achats | Collecté, fonctionnement de l'app |
+| Activité dans l'app : autre contenu généré par l'utilisateur (commentaires, notes) | Collecté, facultatif, fonctionnement de l'app |
+| Activité dans l'app : autres actions (favoris, J'aime) | Collecté, facultatif, fonctionnement de l'app |
 | Localisation, photos, contacts, finances | Non collecté |
 
 URL de suppression de compte (exigée par Google) : https://belouzchakib-tech.github.io/zr-tech-app/privacy.html
@@ -86,7 +88,7 @@ URL de suppression de compte (exigée par Google) : https://belouzchakib-tech.gi
 Fait : app créée ; fiche Store (textes AR, icône, bannière, 3 captures) ; catégorie Shopping ;
 email de contact `betzerrouki61@gmail.com` ; politique de confidentialité ; annonces (non) ;
 identifiant publicitaire (non) ; applis gouvernementales / finance / santé (non) ;
-classification IARC (tout public) ; sécurité des données (brouillon, 6 types de données).
+classification IARC (tout public) ; sécurité des données (brouillon, 8 types de données).
 
 Reste (à faire par le propriétaire) :
 1. **Informations de connexion** : compte grossiste de test approuvé (email + mot de passe).

@@ -45,6 +45,8 @@ Données collectées, **liées à l'identité**, **non utilisées pour le suivi*
 - Coordonnées : nom, adresse e-mail, numéro de téléphone, adresse postale → Fonctionnalités de l'app
 - Achats : historique d'achats → Fonctionnalités de l'app
 - Identifiants : identifiant utilisateur (UID Firebase) → Fonctionnalités de l'app
+- Contenu utilisateur : autre contenu utilisateur (commentaires, notes) → Fonctionnalités de l'app
+- Données d'utilisation : interactions avec le produit (favoris, J'aime) → Fonctionnalités de l'app
 
 Suivi (App Tracking Transparency) : **Non**.
 
