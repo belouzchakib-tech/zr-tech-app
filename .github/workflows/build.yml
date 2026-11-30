@@ -34,7 +34,8 @@ jobs:
           path: zr_tech_app/build/app/outputs/bundle/release/app-release.aab
 
   ios:
-    runs-on: macos-latest
+    # ponytail: Intel Mac, arm64 runners often have no capacity; compile check only.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
