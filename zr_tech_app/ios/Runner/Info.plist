@@ -12,6 +12,8 @@
 	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>يحتاج التطبيق إلى الوصول إلى الصور لإضافة صور المنتجات والتحديثات.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لا يستخدم التطبيق موقعك. يُطلب هذا النص تقنيًا من مكتبة مدمجة، ولن يُطلب منك أي إذن.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>يحتاج التطبيق إلى الكاميرا لالتقاط صور المنتجات.</string>
 	<key>CFBundleExecutable</key>
