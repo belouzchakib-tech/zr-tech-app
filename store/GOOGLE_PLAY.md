@@ -60,7 +60,7 @@ ZR Technologie est votre application pour acheter des produits high-tech et éle
 
 - **Accès à l'app** : une partie est réservée (gros). Fournir un compte de test grossiste **déjà approuvé** (email + mot de passe) dans « Instructions d'accès ».
 - **Annonces** : Non.
-- **Classification du contenu** : catégorie « Commerce / Shopping » → pas de violence, pas de contenu sensible → PEGI 3 / Tout public attendu.
+- **Classification du contenu** : catégorie « Tous les autres types d'applications », contenu en ligne **Oui** → PEGI 3 / Tout public.
 - **Public cible** : 18 ans et plus (achats, comptes commerçants).
 - **App d'actualités** : Non.
 - **Applis gouvernementales / financières / santé** : Non.
@@ -94,9 +94,13 @@ Reste (à faire par le propriétaire) :
 3. **Tests → Test fermé** : téléverser `release/zr-technologie-1.0.0.aab`, ajouter 12 testeurs, 14 jours.
 4. Demander l'accès à la production.
 
-⚠️ Commentaires publics sur les actualités : Google exige pour le contenu généré par les
-utilisateurs un moyen de **signaler** et de **bloquer**, et une **modération**. À ajouter dans l'app
-(ou désactiver les commentaires) avant la mise en production.
+Commentaires publics sur les actualités : chaque commentaire a un bouton **signaler** (drapeau,
+avec motif) qui le masque pour l'utilisateur ; l'admin voit les signalements dans le panneau
+« actualités » et peut **supprimer** n'importe quel commentaire.
+
+Questionnaire IARC refait le 30/11 à 01:17 (résultat : tout public, PEGI 3) : interaction **Oui**,
+signalement **Oui**, modération **Oui**, blocage **Non**, contenu en ligne **Oui** (catalogue de
+produits chargé depuis Firebase), tout le reste **Non**.
 
 ## Ordre des étapes dans la Console
 
