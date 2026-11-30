@@ -19,7 +19,9 @@ defaults:
 jobs:
   ios:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    # ponytail: Intel Mac because arm64 runners were out of capacity
+    # (job never started); back to macos-latest once Intel images are retired.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
