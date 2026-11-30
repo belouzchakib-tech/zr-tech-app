@@ -16,6 +16,9 @@ dependencies:
   provider: ^6.1.2
   fl_chart: ^0.70.2
   web: ^1.1.0
+  shared_preferences: ^2.5.5
+  # Newer versions add native code (jni) that this app does not need.
+  shared_preferences_android: ">=2.4.28 <2.5.0"
 dev_dependencies:
   flutter_test:
     sdk: flutter

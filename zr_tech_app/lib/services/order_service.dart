@@ -14,6 +14,26 @@ class OrderService {
     final orderData = order.toMap();
     orderData['createdAt'] = DateTime.now().millisecondsSinceEpoch;
 
+    // The database rules only let stock go down together with a new order for
+    // that product, so both are written in one atomic update. Retried because
+    // another customer may buy the same product in between.
+    final product =
+        'products/${order.shoppingType}/${order.categoryId}/${order.subcategoryId}/${order.productId}';
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final snapshot = await _dbRef.root.child('$product/quantity').get();
+        final stock = (snapshot.value as num?)?.toInt() ?? 0;
+        if (stock <= 0) break;
+        await _dbRef.root.update({
+          'orders/$orderId': orderData,
+          '$product/quantity': (stock - order.quantity).clamp(0, stock),
+          '$product/lastOrder': orderId,
+        });
+        return;
+      } catch (_) {}
+    }
+
+    // Never lose an order because of the stock.
     await _dbRef.child(orderId).set(orderData);
 
     try {

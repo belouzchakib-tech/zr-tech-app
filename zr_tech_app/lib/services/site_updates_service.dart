@@ -1,4 +1,5 @@
 import 'package:firebase_database/firebase_database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
 
 class SiteUpdateComment {
@@ -214,8 +215,28 @@ class SiteUpdatesService {
   // Moderation: users report comments, admins review and delete them.
   // ---------------------------------------------------------------------------
 
-  /// Comments this user reported during the session; hidden from their view.
+  /// Comments reported from this device; hidden from the user's view.
   static final Set<String> hiddenCommentIds = {};
+  static const _hiddenKey = 'hidden_comment_ids';
+
+  static Future<void> loadHiddenComments() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      hiddenCommentIds.addAll(prefs.getStringList(_hiddenKey) ?? const []);
+    } catch (_) {
+      // Storage unavailable: hiding lasts for the session only.
+    }
+  }
+
+  static Future<void> hideComment(String commentId) async {
+    hiddenCommentIds.add(commentId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_hiddenKey, hiddenCommentIds.toList());
+    } catch (_) {
+      // Storage unavailable: hiding lasts for the session only.
+    }
+  }
 
   DatabaseReference get _reportsRef => _dbRef.child('comment_reports');
 
@@ -232,7 +253,7 @@ class SiteUpdatesService {
       'reason': reason,
       'createdAt': DateTime.now().millisecondsSinceEpoch,
     });
-    hiddenCommentIds.add(comment.id);
+    await hideComment(comment.id);
   }
 
   Stream<List<CommentReport>> listenToReports() {

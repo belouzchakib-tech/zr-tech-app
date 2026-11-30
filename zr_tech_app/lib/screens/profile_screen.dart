@@ -82,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'سيتم حذف حسابك وجميع بياناتك المحفوظة بشكل نهائي ولا يمكن التراجع عن هذا الإجراء. أدخل كلمة المرور للتأكيد:',
+                      'سيتم حذف حسابك وبيانات ملفك الشخصي والمفضلة والملاحظات بشكل نهائي ولا يمكن التراجع عن هذا الإجراء. يُحتفظ بسجل الطلبات وكشف الحساب لأغراض المحاسبة. أدخل كلمة المرور للتأكيد:',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,

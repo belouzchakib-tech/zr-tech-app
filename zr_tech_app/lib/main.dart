@@ -4,6 +4,7 @@ import 'firebase_options.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'providers/cart_provider.dart';
+import 'services/site_updates_service.dart';
 import 'screens/login_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/signup_screen.dart';
@@ -26,6 +27,8 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  await SiteUpdatesService.loadHiddenComments();
 
   runApp(const ZRTechApp());
 }
