@@ -19,9 +19,9 @@ defaults:
 jobs:
   ios:
     if: github.ref == 'refs/heads/main'
-    # ponytail: Intel Mac because arm64 runners were out of capacity
-    # (job never started); back to macos-latest once Intel images are retired.
-    runs-on: macos-15-intel
+    # Xcode 27 image: Apple requires the iOS 27 SDK (ITMS-90725).
+    # ponytail: if this pool has no capacity, macos-15-intel works with Xcode 26.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
